@@ -50,9 +50,9 @@ ALLOW_HINT = ("If this is a false positive (the value is not a secret), add the 
 # shell fetcher. Calls to the machine's own services (127.0.0.1, localhost) do not count; a URL assembled
 # from variables without a literal ``http(s)://`` is not seen.
 _WEB_CALL = re.compile(
-    r"(?i)\\b(?:web_search|web_extract)\\s*\\("
-    r"|https?://(?!(?:127\\.0\\.0\\.1|localhost|\\[::1\\])(?::|\\b))"
-    r"|\\b(?:curl|wget)\\b"
+    r"(?i)\b(?:web_search|web_extract)\s*\("
+    r"|https?://(?!(?:127\.0\.0\.1|localhost|\[::1\])(?::|\b))"
+    r"|\b(?:curl|wget)\b"
 )
 
 
