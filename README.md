@@ -198,7 +198,6 @@ when any file under the plugin contains a literal that the secret detector or th
 Verified only by attack tests with invented samples — everything below really passes.
 
 **T1 — what the detector does not see** (in the reply and on write):
-
 - a secret assembled at run time (`'sk-' + 'a' * 20`, base64, URL-encoding of the whole string, concatenation
   through variables): the detector reads the text, not the result;
 - a value split by a line break or spaces (groups of 4 characters), or with an invisible (zero-width) character
