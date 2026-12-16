@@ -194,7 +194,7 @@ def head_of(text: str, limit: int) -> str:
             break
     head = window.rstrip()
     fence = _open_fence_offset(head)
-    return head if fence < 1 else head[:fence].rstrip()
+    return head if fence < 0 else head[:fence].rstrip()
 
 
 def held_file_name(session_id: str, now: datetime) -> str:
