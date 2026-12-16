@@ -1,0 +1,9 @@
+name: lim-outbound
+label: Outbound Control
+kind: standalone
+version: "0.1.0"
+description: "Outbound guardrails for the assistant: secrets (provider tokens, keys, assignments, URLs with passwords) are masked in replies and blocked from file writes and shell commands, private paths and terms never reach web search or the browser, and a long reply without a cross-check record is not sent in full: it is kept as a draft file and replaced by a short notice with the draft attached (the K8 gate). Settings live in lim-outbound/config.json under HERMES_HOME; the plugin is hook-only and registers no tools."
+author: "lim-outbound contributors"
+provides_hooks:
+  - pre_tool_call
+  - transform_llm_output
