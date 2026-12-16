@@ -1,0 +1,18 @@
+# Allow list for the secret detector (rule T1) — one entry per line.
+# An entry is either the whole value (literal match) or a regular expression that the
+# value must match. Lines that start with # are comments; blank lines are ignored.
+#
+# Copy this file to allow.txt in the settings folder ($LIM_HOME, by default
+# lim-outbound under HERMES_HOME).
+#
+# Use it for false positives only: a documentation DSN whose password position holds a
+# placeholder word, a documentation token with the shape of a real key, a test fixture.
+# Never put a real secret here — the file is plain text and is read on every call; the
+# value belongs in a secret store.
+#
+# A pattern that is too wide (for example a single dot) switches the detector off
+# entirely. Check the file after every change: lim-crosscheck check <file>
+#
+# Placeholders:
+docs-example-token-0001
+^docs-placeholder-[a-z]+$

@@ -1,0 +1,15 @@
+# Private terms for rule T2 — one entry per line, matched literally, case-insensitive.
+# Lines that start with # are comments; blank lines are ignored.
+#
+# Copy this file to private-terms.txt in the settings folder ($LIM_HOME, by default
+# lim-outbound under HERMES_HOME) and replace the placeholders with your own names:
+# a user name, a project code name, an employer, a street — anything a web query,
+# a URL or a browser script must not carry.
+#
+# The built-in markers (the macOS home prefix, the tilde shortcut, the Hermes settings
+# folder and the .lim state folder) act always; this file only adds to them.
+#
+# Placeholders:
+Project Nightfall
+Jane Q. Public
+Acme Corp internal

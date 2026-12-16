@@ -1,0 +1,10 @@
+{
+  "mask_secrets_in_reply": true,
+  "block_secret_writes": true,
+  "block_private_paths_in_web": true,
+  "crosscheck_marker": true,
+  "crosscheck_threshold_chars": 1500,
+  "crosscheck_gate": true,
+  "crosscheck_gate_head_chars": 700,
+  "held_dir": ""
+}
