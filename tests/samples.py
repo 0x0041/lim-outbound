@@ -111,7 +111,7 @@ PLAIN_TEXTS = (
     "ssh://git@github.com/org/repo.git", "version 1.2.3 and 2024.10.15", "SK12345678",
     "auth: authentication is required", "auth = oauth2", "auth: Bearer", "the auth server",
     "pwd: /home/alex/project", "pwd=ls", "passphrase", "private_key: " + TILDE + ".ssh/id_ed25519",
-    "AccountKey=«redacted-secret»", "DATABASE_URL=postgres://app@db.example.com/x", "tokenizer" + "=" + "abcdefgh12345678",
+    "AccountKey=/etc/keys", "DATABASE_URL=postgres://app@db.example.com/x", "tokenizer" + "=" + "abcdefgh12345678",
     "pass: authentication is required", "pass = 12345678", "xoxo-hugs-and-kisses-forever",
 )
 
