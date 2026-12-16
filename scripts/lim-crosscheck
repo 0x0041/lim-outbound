@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""lim-crosscheck — the cross-check journal for rule K8 of the lim-outbound plugin (stdlib only).
+
+  begin --draft FILE --request FILE|TEXT [--target answer|report]   the ready assignment for the checker; writes nothing
+  done --verdict FILE.json [--second-pass] [--session ID | --no-session]   a record kind: crosscheck, status: ok
+  failed --reason TEXT [--session ID | --no-session]                    a record kind: crosscheck, status: failed
+  exempt --reason TEXT [--session ID | --no-session]                    a record kind: exempt
+  stats [--days 30]                                                    counters for the period
+  check FILE                                                           the secret detector + the path rule over one file
+
+The record's session: --session, otherwise the environment variable HERMES_SESSION_ID (the Hermes terminal
+exports the agent's session_id — the one the transform_llm_output hook receives). Neither given — refusal with
+exit code 2; a record without a session is possible only by an explicit --no-session (valid for 10 minutes and
+for any session).
+The settings folder is LIM_HOME (by default lim-outbound under HERMES_HOME), the logs go to the sibling logs/ folder.
+Exit codes: 0 — success (for check: the file is clean), 1 — error / invalid verdict / check found matches,
+2 — usage (argparse) or no session given.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import uuid
+from collections import Counter
+from datetime import datetime, timedelta
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+PLUGIN_DIR = Path(__file__).resolve().parent.parent  # <plugin folder>/scripts/lim-crosscheck
+sys.path.insert(0, str(PLUGIN_DIR))
+try:
+    from limoutbound import allow_path, crosscheck_log_path, now_iso, private_terms_path, read_lines
+    from limoutbound.crosscheck import read_records
+    from limoutbound.paths import find_private_terms
+    from limoutbound.secrets import find_secrets
+except ImportError as exc:  # the script and the plugin are installed together
+    sys.exit(f"lim-crosscheck: cannot import the plugin package from {PLUGIN_DIR}: {exc}")
+
+VERDICT_KEYS = ("claims_total", "confirmed", "refuted", "unverifiable")
+BEGIN_TEMPLATE = """Cross-check assignment (target: {target})
+Draft: {draft} ({length} characters)
+The request the draft answers:
+{request}
+
+Rules:
+1. Extract every factual claim from the draft: numbers, dates, names, versions, prices, links, causes and effects.
+2. Verify every claim independently against the primary source (a tool, a document, the code), not against the draft text.
+3. Do not fix or rewrite the draft — only check it. Mark disputed places; do not fill in gaps.
+4. The verdict is a JSON file with exactly these fields (non-negative integers):
+   {{"claims_total": N, "confirmed": N, "refuted": N, "unverifiable": N, "issues": ["what was refuted and by which source"]}}
+   claims_total — how many claims were checked; refuted cannot be greater than claims_total.
+5. Write the finished verdict to the journal with:
+   lim-crosscheck done --verdict <file.json>{session_hint}
+   If the check did not take place — lim-crosscheck failed --reason "<reason>"{session_hint}; if the draft is exempt
+   from checking by a rule — lim-crosscheck exempt --reason "<rule>"{session_hint}.
+"""
+
+SESSION_ENV = "HERMES_SESSION_ID"
+NO_SESSION_MESSAGE = ("no session given: neither --session nor the HERMES_SESSION_ID variable (run outside the Hermes terminal?). "
+                      "Pass --session ID or --no-session explicitly — such a record is valid for 10 minutes and for any session.")
+
+
+def fail(message: str) -> int:
+    print(f"lim-crosscheck: {message}", file=sys.stderr)
+    return 1
+
+
+def resolve_session(a: argparse.Namespace) -> str | None:
+    """``session_id`` of a record: ``--session`` wins, then ``HERMES_SESSION_ID`` — the terminal tool exports the
+    agent's own session id, the one ``transform_llm_output`` receives. ``--no-session`` writes None on purpose.
+    Neither flag nor variable: exit code 2, nothing is written."""
+    if getattr(a, "no_session", False):
+        return None
+    explicit = (getattr(a, "session", None) or "").strip()
+    if explicit:
+        return explicit
+    from_env = (os.environ.get(SESSION_ENV) or "").strip()
+    if from_env:
+        return from_env
+    print(f"lim-crosscheck: {NO_SESSION_MESSAGE}", file=sys.stderr)
+    sys.exit(2)
+
+
+def new_record(kind: str, status: str, session_id: str | None) -> dict:
+    return {"id": uuid.uuid4().hex[:12], "ts": now_iso(), "kind": kind, "status": status, "session_id": session_id or None}
+
+
+def append_record(record: dict) -> None:
+    path = crosscheck_log_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a", encoding="utf-8", opener=lambda name, flags: os.open(name, flags, 0o600)) as handle:
+        handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+def cmd_begin(a: argparse.Namespace) -> int:
+    draft = Path(a.draft)
+    if not draft.is_file():
+        return fail(f"draft not found: {draft}")
+    request = Path(a.request)
+    request_text = request.read_text(encoding="utf-8") if request.is_file() else a.request
+    session_hint = f" --session {resolve_session(a)}"
+    print(BEGIN_TEMPLATE.format(target=a.target, draft=draft, length=len(draft.read_text(encoding="utf-8")),
+                                request=request_text.strip(), session_hint=session_hint))
+    return 0
+
+
+def cmd_done(a: argparse.Namespace) -> int:
+    try:
+        data = json.loads(Path(a.verdict).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return fail(f"the verdict cannot be read: {exc}")
+    if not isinstance(data, dict):
+        return fail("the verdict must be a JSON object")
+    numbers = {}
+    for key in VERDICT_KEYS:
+        value = data.get(key)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            return fail(f'"{key}" must be a non-negative integer, got: {value!r}')
+        numbers[key] = value
+    if numbers["refuted"] > numbers["claims_total"]:
+        return fail(f"refuted ({numbers['refuted']}) is greater than claims_total ({numbers['claims_total']})")
+    record = new_record("crosscheck", "ok", resolve_session(a))
+    record.update(verdict=numbers, second_pass=bool(a.second_pass))
+    try:
+        append_record(record)
+    except OSError as exc:
+        return fail(f"the journal was not written: {exc}")
+    print(record["id"])
+    return 0
+
+
+def cmd_status(a: argparse.Namespace, kind: str, status: str) -> int:
+    if not a.reason.strip():
+        return fail("--reason is required")
+    record = new_record(kind, status, resolve_session(a))
+    record["reason"] = a.reason.strip()
+    try:
+        append_record(record)
+    except OSError as exc:
+        return fail(f"the journal was not written: {exc}")
+    print(record["id"])
+    return 0
+
+
+def cmd_stats(a: argparse.Namespace) -> int:
+    since = datetime.now().astimezone() - timedelta(days=a.days)
+    checked, exempt, sums, reasons = [], [], Counter(), Counter()
+    for record in read_records(crosscheck_log_path()):
+        try:
+            ts = datetime.fromisoformat(str(record.get("ts")))
+        except ValueError:
+            continue
+        if (ts if ts.tzinfo else ts.astimezone()) < since:
+            continue
+        if record.get("kind") == "exempt":
+            exempt.append(record)
+            reasons[str(record.get("reason") or "no reason given")] += 1
+        elif record.get("kind") == "crosscheck" and record.get("status") == "ok":
+            checked.append(record)
+            verdict = record.get("verdict") if isinstance(record.get("verdict"), dict) else {}
+            for key in ("confirmed", "refuted", "unverifiable"):
+                value = verdict.get(key)
+                if isinstance(value, int) and not isinstance(value, bool):
+                    sums[key] += value
+    print(f"Period: last {a.days} days · journal: {crosscheck_log_path()}")
+    print(f"Replies checked: {len(checked)} (second pass: {sum(1 for r in checked if r.get('second_pass'))})")
+    print(f"Exempt from checking: {len(exempt)}")
+    for reason, count in reasons.most_common():
+        print(f"  - {count} × {reason}")
+    print(f"Claims confirmed: {sums['confirmed']}")
+    print(f"Claims refuted: {sums['refuted']}")
+    print(f"Unverifiable: {sums['unverifiable']}")
+    return 0
+
+
+def cmd_check(a: argparse.Namespace) -> int:
+    target = Path(a.file)
+    try:
+        text = target.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return fail(f"the file cannot be read: {exc}")
+    findings = find_secrets(text, read_lines(allow_path()))
+    hits = find_private_terms(text, read_lines(private_terms_path()))
+    print(f"Checking {target} ({len(text)} characters): secrets {len(findings)}, private terms {len(hits)}")
+    for finding in findings:
+        print(f"  line {finding.line}: secret {finding.type} ({'high' if finding.confidence == 'high' else 'medium'} confidence)")
+    for hit in hits:
+        print(f'  line {hit.line}: private term "{hit.term}"')
+    return 1 if findings or hits else 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="lim-crosscheck", description="The cross-check journal for rule K8 of the lim-outbound plugin.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("begin", help="print the assignment for the checker")
+    p.add_argument("--draft", required=True, help="the draft file")
+    p.add_argument("--request", required=True, help="a file with the request, or the request text")
+    p.add_argument("--target", choices=("answer", "report"), default="answer")
+    p.add_argument("--session", default=None, help="session_id (default: HERMES_SESSION_ID)")
+    p.set_defaults(func=cmd_begin)
+    for name, kind, status, help_text in (("done", "crosscheck", "ok", "record a completed cross-check"),
+                                          ("failed", "crosscheck", "failed", "record a cross-check that did not take place"),
+                                          ("exempt", "exempt", "exempt", "record an exemption from the cross-check")):
+        p = sub.add_parser(name, help=help_text)
+        if name == "done":
+            p.add_argument("--verdict", required=True, help="JSON file with the verdict")
+            p.add_argument("--second-pass", action="store_true", help="the repeated check after edits")
+            p.set_defaults(func=cmd_done)
+        else:
+            p.add_argument("--reason", required=True, help="the reason")
+            p.set_defaults(func=lambda a, k=kind, s=status: cmd_status(a, k, s))
+        group = p.add_mutually_exclusive_group()
+        group.add_argument("--session", default=None, help="session_id (default: HERMES_SESSION_ID)")
+        group.add_argument("--no-session", action="store_true", help="write without a session: valid for 10 minutes and for any session")
+    p = sub.add_parser("stats", help="journal counters")
+    p.add_argument("--days", type=int, default=30)
+    p.set_defaults(func=cmd_stats)
+    p = sub.add_parser("check", help="check a file with the detectors before sending it")
+    p.add_argument("file")
+    p.set_defaults(func=cmd_check)
+    return parser
+
+
+def main(argv=None) -> int:
+    a = build_parser().parse_args(argv)
+    try:
+        return a.func(a)
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())
