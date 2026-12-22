@@ -12,7 +12,7 @@ Hook contracts, taken from the Hermes sources the plugin was written against:
 ``post_llm_call`` is an observer whose return value is discarded (turn_finalizer.py:507-520), so it
 is not used for changing text.
 
-Failure policy (the owner's decision): a crash inside this plugin's own checks never blocks a tool and
+Failure policy: a crash inside this plugin's own checks never blocks a tool and
 never withholds a reply — the hooks catch it, write ``event: error`` to the journal and let the
 call through. Only a healthy detector enforces the rules. (Hermes itself fails closed on a hook
 that raises or times out, hermes_cli/plugins_dispatch.py:60-68; a timeout is outside our control.)

@@ -14,7 +14,7 @@ on everything that leaves the assistant:
 A tool that appears in both the T1 and the T2 rows (`browser_exec`, `execute_code`) is checked by T2 first and then
 by T1; the journal names the rule whose check fired.
 
-The plugin is **fail-open by design** (the owner's decision): a crash inside its own checks never blocks a tool and
+The plugin is **fail-open by design**: a crash inside its own checks never blocks a tool and
 never withholds a reply. See [Failure behaviour](#failure-behaviour-fail-open).
 
 ## What exactly is blocked or checked
@@ -31,7 +31,7 @@ never withholds a reply. See [Failure behaviour](#failure-behaviour-fail-open).
   commands, code, memory, task texts; masked in the reply.
 - **Medium confidence** — an assignment `key: value` / `key=value` whose value is 8+ characters: `password`,
   `passwd`, `pwd`, `passphrase`, `pass`, `secret`, `token`, `api_key`, `private_key`, `AccountKey` (base64, slashes
-  allowed), `database_url`, and the Russian words for secret, token and password; `auth: …` / `auth=…` and
+  allowed), `database_url` (English keys only — add your language in `limoutbound/secrets.py`); `auth: …` / `auth=…` and
   `pass: …` / `pass=…` only with a credential-shaped value (12+ characters with a letter and a digit). An ordinary
   8+ letter word after `password:` counts too — it is masked and its write is blocked. Blocks **file edits and
   durable stores** (`write_file`, `patch`, `fact_store`, `memory`, `skill_manage`). In `terminal`, `execute_code`,
@@ -147,7 +147,7 @@ limitations).
 ## Installation
 
 The repository is the plugin folder: `plugin.yaml`, the package `limoutbound/`, `tests/`, `scripts/` and `skills/`
-at its root. `<owner>` is the GitHub account that hosts the repository.
+at its root.
 
 ```bash
 hermes plugins install 0x0041/lim-outbound          # add --no-enable to install without enabling
@@ -160,9 +160,14 @@ Two pieces are not wired by the manifest:
 
 - **The journal script.** It lives at `scripts/lim-crosscheck` inside the plugin folder and imports the package
   next to it; put that `scripts` folder on `PATH` or call the script by its path. It needs Python 3 only.
-- **The skill.** `skills/cross-check/` is a regular skill folder; the plugin does not register it with Hermes.
-  To use it, copy or link it into the skills tree, for example
-  `$HERMES_HOME/skills/productivity/cross-check/`.
+- **The skill.** The repository ships one, `skills/cross-check/`. The plugin registers hooks only, and Hermes does
+  not pick up a `skills/` folder of a plugin that has a `plugin.yaml`, so copy it into the skills directory, and
+  again after a plugin update:
+
+  ```bash
+  mkdir -p "$HERMES_HOME/skills/productivity"
+  cp -R "$HERMES_HOME/plugins/lim-outbound/skills/cross-check" "$HERMES_HOME/skills/productivity/"
+  ```
 
 Switch the plugin on and off with `hermes plugins enable lim-outbound` / `hermes plugins disable lim-outbound`.
 
