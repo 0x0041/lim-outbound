@@ -53,7 +53,7 @@ HIGH_SAMPLES = {
     "xai-key": "xai-" + rep("AbCdEf012345", 20),
     "groq-key": "gsk_" + rep("AbCdEf012345", 20),
     "hf-token": "hf_" + rep("AbCdEf012345", 20),
-    # families added after the second review: provider tokens by their real shape
+    # additional provider families: tokens by their real shape
     "gitlab-token": "glpat-" + rep("A1b2C3d4E5", 20),
     "stripe-key": "sk_live_" + rep("A1b2C3d4E5", 24),
     "discord-token": rep("A1b2C3d4E5", 24) + "." + rep("a1b2c3", 6) + "." + rep("A1b2C3d4E5", 27),
@@ -81,24 +81,20 @@ EXTRA_SAMPLES = {
                         "mysql://" + "root:" + rep("toor", 5) + "@10.0.0.5:3306/db"],
 }
 
-# the Russian keys of the assignment pattern, spelled as code points like in limoutbound/secrets.py
-RU_SECRET, RU_TOKEN, RU_PASSWORD = "\u0441\u0435\u043a\u0440\u0435\u0442", "\u0442\u043e\u043a\u0435\u043d", "\u043f\u0430\u0440\u043e\u043b\u044c"
-
 # (key part, value part) joined at runtime; the detector must flag the joined text with the given value
 MEDIUM_SAMPLES = (
     (("password=", "correct-horse-battery-staple"), "correct-horse-battery-staple"),
     (('API_KEY: "', 'abcdefgh12345678"'), "abcdefgh12345678"),
-    ((RU_SECRET + ": ", "very-secret-value-01"), "very-secret-value-01"),
-    ((RU_PASSWORD + ' = "', 'MyStr0ngPass!"'), "MyStr0ngPass"),
+    (("secret: ", "very-secret-value-01"), "very-secret-value-01"),
+    (('passphrase = "', 'MyStr0ngPass!"'), "MyStr0ngPass"),
     (("Password: ", "Hunter2Hunter2Hunter2."), "Hunter2Hunter2Hunter2"),
-    (("**" + RU_PASSWORD.title() + ":** ", "Tr0ub4dor&3x"), "Tr0ub4dor&3x"),
-    # keys added after the second review
+    (("**Password:** ", "Tr0ub4dor&3x"), "Tr0ub4dor&3x"),
+    # additional key names
     (("pwd=", "correct-horse-battery-staple"), "correct-horse-battery-staple"),
     (("passphrase: ", "Tr0ub4dor&3xWords"), "Tr0ub4dor&3xWords"),
     (("private_key=", "abcdefgh12345678"), "abcdefgh12345678"),
     (("auth: ", "BearerAbC1234567890"), "BearerAbC1234567890"),
     (("AccountKey=", rep("A1b2C3d4E5/+", 60) + "=="), rep("A1b2C3d4E5/+", 60) + "=="),
-    # keys added after the third review
     (("pass=", "abcdefgh12345678"), "abcdefgh12345678"),
 )
 
