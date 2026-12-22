@@ -7,7 +7,7 @@ session from ``--session`` or from ``HERMES_SESSION_ID`` (the terminal tool expo
 A record written with an explicit ``--no-session`` counts for any session, but only for
 :data:`NO_SESSION_MAX_AGE` — it is a weak "checked somewhere" signal, not a per-session one.
 
-The gate (the owner's decision): a long reply with no record at all is held. The full text is written to
+The gate: a long reply with no record at all is held. The full text is written to
 ``logs/held-replies/<YYYYMMDD-HHMMSS>-<first 8 characters of the session id>.md`` (mode 0600) and the reply
 becomes the head of the text, a notice and a ``MEDIA:`` line with that file, followed by the ``MEDIA:``
 lines of the cut-off tail. A ``failed`` record is an honest state and still sends the whole text with its

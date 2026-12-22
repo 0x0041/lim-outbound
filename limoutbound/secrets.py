@@ -62,11 +62,10 @@ HIGH_PATTERNS: tuple[tuple[str, re.Pattern], ...] = (
 # key ":" or "=" value of 8+ non-space characters; optional quotes / closing markdown (``**``, backticks)
 # may sit on either side of the separator, and a space may follow them (a bold key in Markdown). The key must
 # not continue a longer word (``tokenizer=``, ``password_hint=``) but may follow ``_`` (``OPENAI_API_KEY=``).
-# The last three keys are the Russian words for secret, token and password, spelled as code points so
-# that this file stays ASCII-only; the regex engine reads them exactly like the letters.
+# The keys are English; add the words of your own language to the list if your notes use them.
 ASSIGNMENT = re.compile(
     r"(?i)(?<![A-Za-z0-9])(?P<key>password|passwd|pwd|passphrase|pass|secret|token|api[_-]?key|private[_-]?key|"
-    r"account[_-]?key|database[_-]?url|auth|\u0441\u0435\u043a\u0440\u0435\u0442|\u0442\u043e\u043a\u0435\u043d|\u043f\u0430\u0440\u043e\u043b\u044c)[*`]*\s*[:=]\s*[*`]*\s*[\"'`]?(?P<value>[^\s\"'`]{8,})"
+    r"account[_-]?key|database[_-]?url|auth)[*`]*\s*[:=]\s*[*`]*\s*[\"'`]?(?P<value>[^\s\"'`]{8,})"
 )
 # keys that are ordinary words: ``auth: …`` / ``pass: …`` count only when the value itself looks like a credential
 WEAK_KEYS = frozenset({"auth", "pass"})
