@@ -14,7 +14,7 @@ PRE_TOOL_CALL_KWARGS = dict(
     task_id="task-1", session_id="sess-1", tool_call_id="call-1", turn_id="turn-1", api_request_id="req-1",
     middleware_trace=[], conversation_id="conv-1", telemetry_schema_version=1,
 )
-TRANSFORM_KWARGS = dict(session_id="sess-1", model="glm-5.4", platform="cli", turn_id="turn-1")
+TRANSFORM_KWARGS = dict(session_id="sess-1", model="test-model", platform="cli", turn_id="turn-1")
 TG = HIGH_SAMPLES["telegram-bot-token"]
 SK = HIGH_SAMPLES["api-key"]
 MED = medium(MEDIUM_SAMPLES[0])
